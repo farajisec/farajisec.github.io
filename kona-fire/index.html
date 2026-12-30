@@ -2,141 +2,359 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Kona Fire 3D satellite model</title>
-<meta name="claude:search" content="Interactive 3D terrain model of the December 2026 Kona Fire area in North Kona, Hawaii Island, built from satellite imagery. Drag to rotate and switch between a pre-fire satellite photo and a view showing where satellites detected fire heat. Dark map-style page with a short fact panel and sources. Also called a wildfire before and after map or burn area viewer.">
+<title>Kona Fire status and 3D model</title>
+<meta name="claude:search" content="Plain-language status page for the December 2026 Kona Fire in North Kona, Hawaii Island. Shows the current status, an hour by hour timeline of which agencies responded and when, before and during satellite maps, a 3D terrain model you can rotate, and a map showing the distance to Hilo. A wildfire incident summary with a response log.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="description" content="3D satellite model of the December 2026 Kona Fire area in North Kona, Hawaii Island.">
+<meta name="description" content="Kona Fire, North Kona, Hawaii Island: current status, response timeline and satellite views.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0b1118;--panel:rgba(12,18,26,.88);--line:rgba(255,255,255,.14);--text:#eef2f6;--dim:#a9b4c0;--accent:#ffb347;--hot:#ff5a3c}
+/* Plan: an incident report for family readers. One readable column, large type, status first,
+   then where it is, the maps, the 3D model, the response log, and sources. */
+:root{
+  --paper:#f3f6f8; --card:#ffffff; --ink:#14202b; --dim:#4c5a67; --line:#d3dbe2;
+  --accent:#0d6471; --good:#17703f; --warn:#8f5200; --fire:#c2371c;
+  --display:"Bitter",Georgia,"Times New Roman",serif;
+  --body:"Atkinson Hyperlegible","Segoe UI",Verdana,Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#0d1419; --card:#172129; --ink:#eaf0f4; --dim:#a9b6c2; --line:#2c3a46;
+  --accent:#63c6d3; --good:#62cf93; --warn:#f0b35c; --fire:#ff7d5e; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#0d1419; --card:#172129; --ink:#eaf0f4; --dim:#a9b6c2; --line:#2c3a46;
+  --accent:#63c6d3; --good:#62cf93; --warn:#f0b35c; --fire:#ff7d5e; color-scheme:dark}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+html{font-size:18px}
+body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.55 var(--body)}
+main{max-width:1040px;margin:0 auto;padding:0 20px 56px}
+.prose{max-width:43rem}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.2;margin:0}
+h2{font-size:1.5rem;margin:2.6rem 0 .7rem}
+p{margin:.6rem 0}
+a{color:var(--accent)}
+img{max-width:100%;display:block}
 button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.dim{color:var(--dim)}
+.small{font-size:.86rem}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<main>
 
 <style>
-#stage{position:fixed;inset:0}
-#stage canvas{display:block;width:100%;height:100%;touch-action:none}
-#fallback{display:none;position:fixed;inset:0;object-fit:contain;width:100%;height:100%}
-#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
-.lab{position:absolute;left:0;top:0;white-space:nowrap;font-size:12px;font-weight:600;padding:2px 7px;border-radius:10px;background:rgba(8,12,18,.72);border:1px solid var(--line);will-change:transform}
-.lab::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:14px;background:rgba(255,255,255,.55)}
-.lab.road{color:#9fe0ff}
-.lab.start{color:#ffe27a;border-color:rgba(255,226,122,.6)}
-.lab.sea{background:none;border:0;color:rgba(255,255,255,.6);font-weight:500;letter-spacing:.08em;text-transform:uppercase;font-size:11px}
-.lab.sea::after{display:none}
-.lab.fire{color:#fff;background:rgba(190,40,20,.85);border-color:rgba(255,160,120,.8)}
+#top{padding:32px 0 6px}
+#top h1{font-size:2.1rem}
+#top .asof{margin-top:.5rem;color:var(--dim)}
+@media (max-width:560px){#top h1{font-size:1.7rem}}
 </style>
-<div id="stage"></div>
-<img id="fallback" alt="Satellite image of North Kona with fire heat detections marked">
-<div id="labels"></div>
-
-<style>
-#head{position:fixed;left:12px;top:12px;right:12px;max-width:520px;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(6px)}
-#head h1{margin:0;font-size:18px;line-height:1.2}
-#head p{margin:3px 0 0;color:var(--dim);font-size:13px}
-#state{margin-top:6px;font-size:13px;color:var(--accent);font-weight:600}
-</style>
-<header id="head">
+<header id="top">
   <h1>Kona Fire, North Kona, Hawaii Island</h1>
-  <p>3D satellite model of the fire area, December 28 to 30, 2026</p>
-  <div id="state">Showing: before the fire (Sentinel-2 satellite photo, December 20, 2026)</div>
+  <p class="asof">Latest official figures: Wednesday, December 30, 2026, 8:30 a.m. Hawaii time. Page updated about 11:15 a.m. All times on this page are Hawaii time.</p>
 </header>
 
 <style>
-#bar{position:fixed;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(6px);max-width:760px;margin:0 auto}
-#bar button{padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-weight:600;min-height:40px}
-#bar button[aria-pressed="true"]{background:var(--accent);color:#1a1206;border-color:var(--accent)}
-#bFire[aria-pressed="true"]{background:var(--hot);color:#fff;border-color:var(--hot)}
-#blendWrap{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:12px}
-#blend{width:120px;accent-color:var(--hot)}
-#hint{flex-basis:100%;text-align:center;color:var(--dim);font-size:12px}
-@media (max-width:640px){#bar{gap:6px;padding:8px}#bar button{padding:7px 10px;font-size:13px;min-height:36px}#blendWrap{display:none}#hint{display:none}#head{padding:8px 12px}#head h1{font-size:15px}#head p{display:none}#state{font-size:12px;margin-top:3px}.lab{font-size:10.5px;padding:1px 6px}}
+#status h2{margin-top:1.4rem}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:.9rem 0 1.1rem}
+.tile{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--good);border-radius:10px;padding:12px 14px}
+.tile.warn{border-left-color:var(--warn)}
+.tile b{display:block;font-family:var(--display);font-size:1.7rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.tile span{display:block;margin-top:4px;font-size:.92rem}
+.tile small{display:block;margin-top:2px;color:var(--dim);font-size:.8rem}
+#status ul{margin:.4rem 0;padding-left:1.2rem}
+#status li{margin:.4rem 0}
+@media (max-width:820px){.tiles{grid-template-columns:repeat(2,1fr)}}
 </style>
-<nav id="bar" aria-label="View controls">
-  <button id="bBefore" aria-pressed="true">Before (Dec 20)</button>
-  <button id="bFire" aria-pressed="false">Fire detections (Dec 29)</button>
-  <label id="blendWrap">Blend <input id="blend" type="range" min="0" max="100" value="0" aria-label="Blend between before and fire detections"></label>
-  <button id="bSpin" aria-pressed="false">Rotate</button>
-  <button id="bReset">Reset view</button>
-  <button id="bInfo" aria-expanded="false">Details</button>
-  <div id="hint">Drag to rotate. Pinch or scroll to zoom. Two-finger drag or right-drag to move.</div>
-</nav>
+<section id="status">
+  <h2>Where things stand now</h2>
+  <div class="tiles">
+    <div class="tile warn"><b>60%</b><span>contained</span><small>Wednesday 8:30 a.m.</small></div>
+    <div class="tile warn"><b>1,200 acres</b><span>burned, about</span><small>no growth reported since Tuesday</small></div>
+    <div class="tile"><b>Lifted</b><span>all evacuation orders</span><small>Tuesday about 4:30 p.m.</small></div>
+    <div class="tile"><b>None</b><span>injuries or homes lost</span><small>as reported by the county</small></div>
+  </div>
+  <ul class="prose">
+    <li><b>The fire is not out yet.</b> Crews have a secure line around 60 percent of its edge and are putting out many remaining hot spots. They are expected to stay through the rest of the week.</li>
+    <li><b>Everyone who was evacuated may go home.</b> More than 1,500 people from about 950 homes and apartments were allowed back on Tuesday afternoon. Both shelters are closed.</li>
+    <li><b>No one has been reported hurt, and no homes or other buildings were lost.</b> Fire breaks now separate the burned area from nearby homes.</li>
+    <li><b>Power is back on.</b> Hawaiian Electric restored it Tuesday at 6:30 a.m.</li>
+    <li><b>Roads.</b> Hina Lani Street reopened Tuesday morning. Hulikoa Drive, next to the burned area, was still listed as closed in the latest reports.</li>
+    <li><b>Water.</b> People on county water in 18 North Kona areas are still asked to use it only for drinking, cooking and hygiene, so there is enough for firefighting.</li>
+    <li><b>Weather.</b> The National Weather Service expected dry, breezy trade winds through Wednesday, with winds easing from Friday. The State Fire Marshal warned that shifting winds could still stir up the fire.</li>
+    <li><b>Cause.</b> Under investigation.</li>
+  </ul>
+</section>
 
 <style>
-#info{position:fixed;right:12px;top:12px;bottom:96px;width:min(400px,calc(100% - 24px));padding:16px 18px;background:rgba(10,15,22,.96);border:1px solid var(--line);border-radius:14px;overflow:auto;display:none;z-index:5}
-#info.open{display:block}
-#info h2{font-size:15px;margin:16px 0 6px;color:var(--accent)}
-#info h2:first-of-type{margin-top:0}
-#info ul{margin:0;padding-left:18px}
-#info li{margin:4px 0}
-#info p{margin:6px 0}
-#info .dim{color:var(--dim);font-size:13px}
-#info a{color:#9fe0ff}
-#close{float:right;border:1px solid var(--line);background:none;border-radius:8px;padding:4px 10px}
-.key{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
-@media (max-width:640px){#info{left:12px;width:auto;top:12px;bottom:12px}}
+#hilo .pair{display:grid;grid-template-columns:1fr 340px;gap:24px;align-items:start}
+#hilo figure{margin:0}
+#hilo figure img{border-radius:10px;width:100%;height:auto}
+#hilo figcaption{margin-top:6px}
+#hilo ul{margin:.4rem 0;padding-left:1.2rem}
+#hilo li{margin:.4rem 0}
+@media (max-width:820px){#hilo .pair{grid-template-columns:1fr}#hilo figure{max-width:420px}}
 </style>
-<aside id="info" aria-label="Fire details and sources">
-  <button id="close">Close</button>
-  <h2>What happened</h2>
+<section id="hilo">
+  <h2>For family in Hilo</h2>
+  <div class="pair">
+    <ul>
+      <li>The fire is on the Kona (west) side of the island, just uphill from Kona International Airport.</li>
+      <li>Hilo is about 60 miles away in a straight line, with Mauna Kea and Mauna Loa in between.</li>
+      <li>Every evacuation, road closure, power shutoff and water notice in the reports was in North Kona.</li>
+      <li>One of the National Guard Black Hawk helicopters that dropped water on the fire flew over from Hilo.</li>
+      <li>Hawaii County Civil Defense sends alerts for the whole island. KHON2 reports that you can sign up by texting <b>hawaiialerts</b> to <b>888777</b>.</li>
+    </ul>
+    <figure>
+      <img src="island.jpg" width="720" height="735" alt="Map of Hawaii Island. The Kona Fire is marked on the west coast and Hilo on the east coast, about 60 miles apart.">
+      <figcaption class="small dim">Hawaii Island. Base image: NASA Blue Marble.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<style>
+#maps .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:.8rem}
+#maps figure{margin:0}
+#maps figure img{border-radius:10px;width:100%;height:auto}
+#maps figcaption{margin-top:6px}
+#maps figcaption b{color:var(--fire);font-family:var(--display);letter-spacing:.03em}
+.key{display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-right:.35em}
+@media (max-width:820px){#maps .two{grid-template-columns:1fr}}
+</style>
+<section id="maps">
+  <h2>Before the fire and during it</h2>
+  <p class="prose">The fire burned dry grassland between Kaiminani Drive and Hina Lani Street. Homes sit along the north and east sides of that grassland.</p>
+  <div class="two">
+    <figure>
+      <img src="map-before.jpg" width="1100" height="871" alt="Satellite photo of North Kona taken December 20, 2026, before the fire, with roads and the airport labeled.">
+      <figcaption><b>BEFORE</b> December 20, 2026. <span class="small dim">Sentinel-2 satellite photo. Pale tan is dry grassland.</span></figcaption>
+    </figure>
+    <figure>
+      <img src="map-fire.jpg" width="1100" height="871" alt="The same satellite photo with 34 circles marking where satellites detected fire heat early on December 29, between Kaiminani Drive and Hina Lani Street.">
+      <figcaption><b>DURING</b> December 29, 2026, about 2 a.m. <span class="small dim">Circles mark fire heat seen from space.</span></figcaption>
+    </figure>
+  </div>
+  <p class="prose"><b>How to read the circles.</b> Each circle is one place where a weather satellite sensed fire heat at that moment.
+    <span class="key" style="background:#ffaa00"></span>Orange: NOAA-20 satellite at 1:44 a.m.
+    <span class="key" style="background:#ff2d14"></span>Red: NOAA-21 satellite at 2:25 a.m.
+    Each circle is about 375 meters wide. Together they show roughly where the fire was burning overnight. They are not an exact outline of the burned ground.</p>
+  <p class="prose small dim">No clear satellite photo of the burn scar had been published when this page was made. The December 20 photo is the most recent cloud-free one from before the fire.</p>
+</section>
+
+<style>
+#viewer{margin-top:.9rem;background:#0b1118;color:#eef2f6;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+#stageWrap{position:relative;aspect-ratio:16/9;max-height:74vh;min-height:300px;overflow:hidden}
+#stage,#labels{position:absolute;inset:0}
+#stage canvas{display:block;width:100%;height:100%;pointer-events:none;touch-action:none}
+#labels{pointer-events:none;overflow:hidden}
+#fallback{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#state{position:absolute;left:10px;top:10px;right:10px;max-width:max-content;padding:5px 10px;border-radius:8px;background:rgba(8,12,18,.78);font-size:.8rem;color:#ffcf8a}
+.lab{position:absolute;left:0;top:0;white-space:nowrap;font-size:12px;font-weight:700;padding:2px 7px;border-radius:10px;background:rgba(8,12,18,.74);border:1px solid rgba(255,255,255,.16);will-change:transform;transition:opacity .2s}
+.lab::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:14px;background:rgba(255,255,255,.55)}
+.lab.off{display:none}
+.lab.road{color:#9fe0ff}
+.lab.start{color:#ffe27a;border-color:rgba(255,226,122,.6)}
+.lab.sea{background:none;border:0;color:rgba(255,255,255,.62);font-weight:400;letter-spacing:.08em;text-transform:uppercase;font-size:11px}
+.lab.sea::after{display:none}
+.lab.fire{color:#fff;background:rgba(190,40,20,.88);border-color:rgba(255,160,120,.8)}
+#bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:10px;border-top:1px solid rgba(255,255,255,.12)}
+#bar button{padding:9px 14px;border-radius:9px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);font-weight:700;min-height:44px;font-size:.92rem}
+#bar button[aria-pressed="true"]{background:#ffb347;color:#1a1206;border-color:#ffb347}
+#bar #bFire[aria-pressed="true"]{background:#e2472b;color:#fff;border-color:#e2472b}
+#bar #bExplore,#bar #bClose{background:#eef2f6;color:#0b1118;border-color:#eef2f6}
+#bar .fullonly{display:none}
+#viewer.full{position:fixed;inset:0;z-index:50;margin:0;border-radius:0}
+#viewer.full #stageWrap{flex:1;aspect-ratio:auto;max-height:none;min-height:0}
+#viewer.full #stage canvas{pointer-events:auto}
+#viewer.full .fullonly{display:inline-block}
+#viewer.full .inlineonly{display:none}
+#viewer.nogl .needgl{display:none}
+@media (max-width:640px){
+  #stageWrap{aspect-ratio:1/1}
+  #viewer:not(.full) .lab.minor{display:none}
+  .lab{font-size:10.5px;padding:1px 6px}
+  #bar button{padding:8px 11px;font-size:.84rem}
+}
+</style>
+<section id="model">
+  <h2>3D model of the fire area</h2>
+  <p class="prose">This is the same satellite photo laid over the real shape of the land, looking from the ocean toward the slope of Hualalai. Press the buttons to switch between before the fire and the fire detections. Press <b>Explore in 3D</b> to turn and zoom the model.</p>
+  <div id="viewer">
+    <div id="stageWrap">
+      <div id="stage"></div>
+      <img id="fallback" alt="Satellite image of North Kona with fire heat detections marked">
+      <div id="labels"></div>
+      <div id="state">Showing: before the fire (December 20, 2026)</div>
+    </div>
+    <div id="bar">
+      <button id="bBefore" aria-pressed="true">Before (Dec 20)</button>
+      <button id="bFire" aria-pressed="false">Fire detections (Dec 29)</button>
+      <button id="bExplore" class="inlineonly needgl">Explore in 3D</button>
+      <button id="bSpin" class="fullonly" aria-pressed="false">Rotate</button>
+      <button id="bReset" class="fullonly">Reset view</button>
+      <button id="bClose" class="fullonly">Close 3D view</button>
+    </div>
+  </div>
+  <p class="small dim prose">In the 3D view, drag to turn the model. Pinch or scroll to zoom. Heights are stretched 1.5 times so the slope is easier to see.</p>
+</section>
+
+<style>
+#timeline h3{font-size:1.15rem;margin:1.6rem 0 .2rem;padding:.35rem .7rem;background:var(--ink);color:var(--paper);border-radius:6px;display:inline-block}
+.tl{list-style:none;margin:.5rem 0 0;padding:0;border-left:3px solid var(--line)}
+.tl li{display:grid;grid-template-columns:8.6rem 1fr;gap:4px 18px;padding:.7rem 0 .7rem 16px;border-bottom:1px solid var(--line);position:relative}
+.tl li::before{content:"";position:absolute;left:-8px;top:1.15rem;width:13px;height:13px;border-radius:50%;background:var(--accent);border:2px solid var(--paper)}
+.tl li.turn::before{background:var(--fire)}
+.tl time{font-weight:700;font-variant-numeric:tabular-nums}
+.tl .who{display:block;color:var(--accent);font-weight:700;font-size:.9rem}
+.tl p{margin:.15rem 0 0;max-width:40rem}
+@media (max-width:640px){.tl li{grid-template-columns:1fr}}
+</style>
+<section id="timeline">
+  <h2>What happened and who responded, hour by hour</h2>
+  <p class="prose dim">Each entry gives the time, who acted, and what they did. Red dots mark the main turning points.</p>
+
+  <h3>Sunday, December 27 (the day before)</h3>
+  <ol class="tl">
+    <li><time>About 3:00 p.m.</time><div><span class="who">National Weather Service, County of Hawaii</span><p>The Weather Service cancels its red flag (high fire danger) warning for the island. The county lifts its ban on outdoor burning soon after.</p></div></li>
+  </ol>
+
+  <h3>Monday, December 28</h3>
+  <ol class="tl">
+    <li class="turn"><time>About 2:00 p.m.</time><div><span class="who">Hawaii Fire Department</span><p>The fire starts at an industrial site at the top of Hulikoa Drive and fire crews respond. A fire captain reports trouble getting enough water at the site. Strong, shifting wind carries embers into dry grass uphill.</p></div></li>
+    <li><time>Afternoon</time><div><span class="who">Hawaii Police Department</span><p>Officers carry out voluntary evacuations of two apartment complexes: Kauhale I Ke Kula Uka in Kaloko Heights, and Lokahi Kau Apartments on Kakahiaka Street. Police close Hina Lani Street between Ane Keohokalole Highway and Anini Street.</p></div></li>
+    <li><time>By 6:00 p.m.</time><div><span class="who">County of Hawaii</span><p>The fire has burned 137 acres. The county opens a shelter at the West Hawaii Civic Center, and 25 people are there by 6:00 p.m.</p></div></li>
+    <li><time>About 7:30 p.m.</time><div><span class="who">Mayor Kimo Alameda</span><p>The mayor orders a mandatory evacuation of an apartment complex with more than 300 residents.</p></div></li>
+    <li><time>8:30 p.m.</time><div><span class="who">Hawaii National Guard, Hawaii Police Department</span><p>The Guard activates 18 members to help police go door to door. By about 10:00 p.m. there are 26. Together they knock on about 500 doors within two miles of the fire.</p></div></li>
+    <li><time>Late evening</time><div><span class="who">Mayor, Hawaiian Electric, State of Hawaii</span><p>The mayor signs an emergency proclamation. Hawaiian Electric shuts off power to 519 customers at the Fire Department's request. The state asks the federal government for help. By then the fire is more than 250 acres, about 2,681 homes around Kalaoa are threatened, and about 1,500 people have been told to leave.</p></div></li>
+    <li><time>9:40 p.m.</time><div><span class="who">Fire crews</span><p>The fire is about 500 yards from a warehouse on Hulikoa Drive. Crews call for a bulldozer to cut a fire break. <span class="dim">(Reported by the Watch Duty alert service.)</span></p></div></li>
+    <li><time>10:15 p.m.</time><div><span class="who">Hawaii Police Department</span><p>Mandatory evacuations begin near Koikoi and Wainani streets, with the fire about 400 yards away. <span class="dim">(Reported by Watch Duty.)</span></p></div></li>
+    <li><time>11:00 p.m.</time><div><span class="who">County of Hawaii</span><p>County spokesperson Tom Callis says the fire is within 800 feet of Koikoi Street.</p></div></li>
+  </ol>
+
+  <h3>Tuesday, December 29</h3>
+  <ol class="tl">
+    <li class="turn"><time>12:16 a.m.</time><div><span class="who">Hawaii County Civil Defense</span><p>Civil Defense orders everyone south of Kaiminani Drive, between Kakahiaka Street and Aama Street, to leave. The fire is more than 400 acres and not contained.</p></div></li>
+    <li><time>About 1:00 a.m.</time><div><span class="who">Hawaii County Civil Defense</span><p>Warning sirens sound three times. Officials also send text alerts to phones and alerts on TV.</p></div></li>
+    <li><time>1:44 and 2:25 a.m.</time><div><span class="who">NOAA weather satellites</span><p>Two satellites pass over and record 34 heat detections. These are the circles on the maps on this page.</p></div></li>
+    <li><time>Overnight</time><div><span class="who">County shelters, bulldozer operators</span><p>More than 450 people stay in two shelters: the West Hawaii Civic Center and the Makaeo Events Pavilion at Old Kona Airport Beach Park. Bulldozers cut fire breaks between the fire and homes.</p></div></li>
+    <li><time>6:10 a.m.</time><div><span class="who">State Department of Transportation</span><p>A travel advisory warns that smoke and ash may disrupt flights at Kona International Airport. The airport stays open.</p></div></li>
+    <li><time>6:30 a.m.</time><div><span class="who">Hawaiian Electric</span><p>Power is restored to the 519 customers.</p></div></li>
+    <li><time>First light</time><div><span class="who">Hawaii Fire Department, Hawaii National Guard</span><p>Helicopters begin dropping water: two county fire helicopters and three Guard helicopters. The Guard sends two Black Hawks, one from Hilo and one from Oahu, and a Chinook from Oahu.</p></div></li>
+    <li><time>About 7:30 a.m.</time><div><span class="who">Hawaii Police Department</span><p>Police reopen Hina Lani Street and Kaloko Heights residents go home. Civil Defense announces this at 10:23 a.m.</p></div></li>
+    <li><time>8:00 a.m.</time><div><span class="who">Hawaii Fire Department</span><p>The fire is about 1,150 acres and 30 percent contained.</p></div></li>
+    <li><time>8:30 a.m.</time><div><span class="who">Mayor Kimo Alameda, County of Hawaii</span><p>The mayor says there are no reports of loss of life or property. The Civic Center shelter closes so county employees can return to work, and evacuees move to Makaeo.</p></div></li>
+    <li><time>10:45 a.m.</time><div><span class="who">Department of Water Supply</span><p>An essential use only notice goes out for 18 North Kona areas to save water for firefighting. Car washing and irrigation are not allowed.</p></div></li>
+    <li><time>During the day</time><div><span class="who">Governor Josh Green, Hawaii Emergency Management Agency, FEMA</span><p>The governor signs an emergency proclamation that releases state disaster funds. The state partly activates its Emergency Operations Center. FEMA approves a grant that covers up to 75 percent of eligible firefighting costs.</p></div></li>
+    <li><time>During the day</time><div><span class="who">Federal Aviation Administration, Department of Health, other fire crews</span><p>The FAA restricts drone flights over the fire. The Department of Health advises people around Kona to stay indoors when smoke is present. Fire crews from Pohakuloa Training Area and the National Park Service help county crews.</p></div></li>
+    <li><time>4:00 p.m.</time><div><span class="who">Hawaii Fire Department</span><p>About 1,200 acres have burned and the fire is more than 50 percent contained.</p></div></li>
+    <li class="turn"><time>About 4:30 p.m.</time><div><span class="who">Hawaii County Civil Defense</span><p>All mandatory evacuation orders are cancelled. More than 1,500 people from about 950 homes and apartments may go home. The last shelter, at Makaeo, closes at 4:30 p.m.</p></div></li>
+  </ol>
+
+  <h3>Wednesday, December 30</h3>
+  <ol class="tl">
+    <li class="turn"><time>8:30 a.m.</time><div><span class="who">Hawaii County Civil Defense</span><p>The fire is 60 percent contained and still about 1,200 acres. Many hot spots remain.</p></div></li>
+    <li><time>Morning</time><div><span class="who">Hawaii Fire Department, State Fire Marshal</span><p>Crews keep putting out hot spots. State Fire Marshal Dori Booth warns that changing winds and temperatures could increase fire activity. Mayor Alameda says the county will stay on the fire until the job is done.</p></div></li>
+  </ol>
+</section>
+
+<style>
+#who dl{margin:.8rem 0 0;display:grid;grid-template-columns:15rem 1fr;border-top:1px solid var(--line)}
+#who dt,#who dd{margin:0;padding:.7rem 0;border-bottom:1px solid var(--line)}
+#who dt{font-weight:700;padding-right:18px}
+#who dd{max-width:40rem}
+@media (max-width:640px){#who dl{grid-template-columns:1fr}#who dt{border-bottom:0;padding-bottom:0}#who dd{padding-top:.2rem}}
+</style>
+<section id="who">
+  <h2>Who responded</h2>
+  <dl>
+    <dt>Hawaii Fire Department</dt><dd>Fought the fire on the ground from Monday afternoon and flew two helicopters dropping water. Volunteer firefighters also took part. Crews are still on scene putting out hot spots.</dd>
+    <dt>Hawaii County Civil Defense</dt><dd>Led the combined response. Issued the evacuation orders, sounded sirens, sent alerts, and cancelled the orders on Tuesday afternoon.</dd>
+    <dt>Hawaii Police Department</dt><dd>Evacuated two apartment complexes on Monday afternoon, closed Hina Lani Street and Hulikoa Drive, went door to door with the Guard, and directed about 1,000 residents to safety.</dd>
+    <dt>Mayor Kimo Alameda and the County of Hawaii</dt><dd>Signed an emergency proclamation late Monday, ordered evacuations, and opened two shelters.</dd>
+    <dt>Hawaii National Guard</dt><dd>Sent 18 members on Monday at 8:30 p.m., rising to 26, to help with door to door evacuation notices. Flew three helicopters on Tuesday: two Black Hawks and a Chinook.</dd>
+    <dt>Governor Josh Green and the Hawaii Emergency Management Agency</dt><dd>Issued a state emergency proclamation on Tuesday, released state disaster funds, and partly activated the state Emergency Operations Center.</dd>
+    <dt>FEMA</dt><dd>Approved a Fire Management Assistance Grant on Tuesday that covers up to 75 percent of eligible firefighting costs.</dd>
+    <dt>Pohakuloa Training Area and National Park Service fire crews</dt><dd>Helped county crews fight the fire.</dd>
+    <dt>Bulldozer operators</dt><dd>Cut fire breaks between the fire and homes, opened paths for crews, and scraped ground to stop flare-ups.</dd>
+    <dt>Hawaiian Electric</dt><dd>Shut off power to 519 customers on Monday night at the Fire Department's request and restored it Tuesday at 6:30 a.m.</dd>
+    <dt>Department of Water Supply</dt><dd>Asked 18 North Kona areas to use water only for essential needs so supply stays available for firefighting.</dd>
+    <dt>County shelters and the American Red Cross</dt><dd>Two shelters held more than 450 people overnight. The Red Cross reported when they closed on Tuesday.</dd>
+    <dt>State Department of Transportation, FAA, Department of Health</dt><dd>Warned of possible flight delays at Kona airport, restricted drones over the fire, and gave smoke safety advice.</dd>
+  </dl>
+</section>
+
+<style>
+#differ ul,#sources ul{margin:.5rem 0;padding-left:1.2rem}
+#differ li,#sources li{margin:.4rem 0}
+#sources{border-top:1px solid var(--line);margin-top:2.6rem}
+</style>
+<section id="differ" class="prose">
+  <h2>Where reports differ or are not final</h2>
   <ul>
-    <li>The fire started about 2 p.m. on Monday, December 28, 2026, near Hulikoa Drive in North Kona.</li>
-    <li>It burned about 1,200 acres of mostly vacant grassland between Hina Lani Street and Kaiminani Drive.</li>
-    <li>About 950 homes and apartments were evacuated. All evacuation orders were lifted Tuesday afternoon, December 29.</li>
-    <li>No injuries were reported and no homes were lost.</li>
-    <li>The fire was 60 percent contained on Wednesday morning, December 30. Crews are still working on hot spots.</li>
-    <li>The cause is under investigation.</li>
+    <li><b>Cause.</b> Officials say it is under investigation. The Fire Department's early account is that the fire began at a recycling business at the end of Hulikoa Drive, and the mayor said he believed sparks from equipment there may have started it. Neither has been confirmed.</li>
+    <li><b>Homes evacuated.</b> Early reports said about 600. The county later said about 950 homes and apartments.</li>
+    <li><b>Time the evacuation ended.</b> Reports give times between 4:30 and 4:50 p.m. on Tuesday.</li>
+    <li><b>Fire size overnight.</b> Estimates between midnight and morning ranged from about 400 acres to more than 1,100 acres while the fire was moving fast in the dark.</li>
+    <li><b>Burned area outline.</b> The circles on the maps are heat detections, not a surveyed outline.</li>
   </ul>
-  <p class="dim">These facts are as reported by Hawaii County Civil Defense and the Hawaii Fire Department through local news, as of the morning of December 30, 2026 (Hawaii time).</p>
+</section>
 
-  <h2>What the model shows</h2>
-  <p><b>Before.</b> A Sentinel-2 satellite photo from December 20, 2026, the most recent cloud-free pass before the fire. The pale tan area in the middle is dry grassland.</p>
-  <p><b>Fire detections.</b> Circles mark 34 places where two weather satellites sensed fire heat in the early hours of Tuesday, December 29.</p>
-  <p><span class="key" style="background:#ffaa00"></span>NOAA-20 satellite, 1:44 a.m. (8 detections)<br>
-     <span class="key" style="background:#ff2d14"></span>NOAA-21 satellite, 2:25 a.m. (26 detections)</p>
-  <p class="dim">Each circle is about 375 meters wide, which is the size of one satellite pixel. The circles show where heat was sensed at those two moments. They are not an exact outline of the burned ground. The detections span about 3.0 km east to west and 2.3 km north to south.</p>
-  <p class="dim">No clear satellite photo of the burn scar had been published when this model was made on December 30. Heights are stretched 1.5 times so the slope is easier to see.</p>
-
-  <p><a href="kona-fire-summary.pdf">Open the one-page PDF summary</a></p>
-
+<section id="sources" class="prose small">
   <h2>Sources</h2>
-  <ul class="dim">
-    <li>Satellite photo: contains modified Copernicus Sentinel data 2026 (European Space Agency), 10 meter resolution.</li>
-    <li>Heat detections: NASA FIRMS, VIIRS 375 meter active fire product, NOAA-20 and NOAA-21.</li>
-    <li>Terrain: Copernicus DEM GLO-30.</li>
-    <li>Roads: US Census TIGER and OpenStreetMap contributors.</li>
-    <li>Incident facts: Hawaii County Civil Defense and Hawaii Fire Department, as reported by Honolulu Star-Advertiser, Hawaii News Now, Honolulu Civil Beat, Hawaii Public Radio, KHON2 and KITV, December 28 to 30, 2026.</li>
+  <p><a href="kona-fire-summary.pdf">One-page PDF summary</a></p>
+  <p>Incident details come from Hawaii County Civil Defense, the Hawaii Fire Department, the County of Hawaii and state agencies, as reported by:</p>
+  <ul>
+    <li><a href="https://bigislandnow.com/2026/12/30/what-to-know-about-the-north-kona-fire/">Big Island Now, December 30</a> and its <a href="https://kauainownews.com/2026/12/29/big-island-brush-fire-has-burned-140-acres-and-not-contained-mandatory-evacuations-issued/">running updates</a></li>
+    <li><a href="https://www.hawaiitribune-herald.com/2026/12/29/hawaii-news/kona-brush-fire-causes-evacuations/">Hawaii Tribune-Herald, December 29</a></li>
+    <li>Hawaii News Now, <a href="https://www.hawaiinewsnow.com/2026/12/29/evacuations-underway-crews-battle-north-kona-brush-fire/">December 29</a> and <a href="https://www.hawaiinewsnow.com/2026/12/30/north-kona-evacuation-orders-lifted-crews-contain-over-50-brush-fire/">December 30</a></li>
+    <li><a href="https://www.hawaiipublicradio.org/local-news/2026-12-29/large-brush-fire-in-kona-forces-evacuations">Hawaii Public Radio, December 29</a></li>
+    <li><a href="https://www.civilbeat.org/2026/12/crews-battle-kona-brushfire-that-forced-evacuation-of-950-kona-homes/">Honolulu Civil Beat, December 29</a></li>
+    <li><a href="https://www.kitv.com/news/local/kona-brush-fire-updates-600-homes-evacuated-as-fire-burns-over-1-000-acres/article_0485ed96-4f95-4292-842c-80e73d9faa4f.html">KITV Island News, December 29</a></li>
+    <li>Honolulu Star-Advertiser, <a href="https://www.staradvertiser.com/2026/12/28/breaking-news/kona-brush-fire-prompts-evacutation-of-kaloko-heights/">December 28</a> and <a href="https://www.staradvertiser.com/2026/12/30/breaking-news/kona-brush-fire-reaches-60-containment/">December 30</a></li>
+    <li><a href="https://www.khon2.com/hawaii-fires/hawaii-kona-brush-fire-evacuations/">KHON2, December 29</a> and <a href="https://www.foxweather.com/weather-news/hawaii-mandatory-evacuations-kona-fire-big-island">FOX Weather, December 30</a></li>
   </ul>
-</aside>
+  <p>Satellite photo: contains modified Copernicus Sentinel data 2026. Heat detections: <a href="https://firms.modaps.eosdis.nasa.gov/">NASA FIRMS</a>, VIIRS 375 meter product, NOAA-20 and NOAA-21. Terrain: Copernicus DEM GLO-30. Island map: NASA Blue Marble. Roads: US Census TIGER and OpenStreetMap contributors.</p>
+  <p class="dim">This page is a family summary made from public satellite data and news reports. For official instructions, follow Hawaii County Civil Defense.</p>
+</section>
+
+</main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
-// Labels: name, longitude, latitude, style
-const LABELS = [["Kona International Airport",-156.0408,19.7393,""],["Kaiminani Drive",-156.00394,19.71966,"road"],["Hina Lani Street",-155.99286,19.69834,"road"],["Hulikoa Drive (reported start area)",-156.0262,19.6999,"start"],["Queen Kaahumanu Highway",-156.02711,19.75198,"road"],["Mamalahoa Highway",-155.9743,19.74594,"road"],["Kalaoa",-155.9816,19.729,""],["Kaloko industrial area",-156.0165,19.6855,""],["Honokohau Harbor",-156.0238,19.6692,""],["Pacific Ocean",-156.062,19.7,"sea"],["Hualalai slope (uphill)",-155.946,19.7,"sea"]];
+// Labels: name, longitude, latitude, style. "minor" labels hide in the small inline view on phones.
+const LABELS = [["Kona International Airport",-156.0408,19.7393,""],["Kaiminani Drive",-156.00394,19.71966,"road"],["Hina Lani Street",-155.99286,19.69834,"road"],["Hulikoa Drive (reported start area)",-156.0262,19.6999,"start"],["Queen Kaahumanu Highway",-156.02711,19.75198,"road minor"],["Mamalahoa Highway",-155.9743,19.74594,"road minor"],["Kalaoa",-155.9816,19.729,""],["Kaloko industrial area",-156.0165,19.6855,"minor"],["Honokohau Harbor",-156.0238,19.6692,"minor"],["Pacific Ocean",-156.062,19.7,"sea minor"],["Hualalai slope (uphill)",-155.946,19.7,"sea minor"]];
 const FIRE_LABEL = ["Satellite heat detections, Dec 29, 1:44 and 2:25 a.m.",-156.0085,19.7085,"fire"];
-const EXAG = 1.5;          // vertical stretch
+const EXAG = 1.5;            // vertical stretch
 const KM_PER_DEG_LAT = 110.7;
 
-const stage = document.getElementById('stage');
-const stateEl = document.getElementById('state');
-const blendEl = document.getElementById('blend');
-const bBefore = document.getElementById('bBefore'), bFire = document.getElementById('bFire');
-const bSpin = document.getElementById('bSpin'), bInfo = document.getElementById('bInfo');
-const info = document.getElementById('info');
+const $ = id => document.getElementById(id);
+const viewer = $('viewer'), wrap = $('stageWrap'), stage = $('stage'), stateEl = $('state');
+const bBefore = $('bBefore'), bFire = $('bFire'), bSpin = $('bSpin');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let renderer, scene, camera, controls, fireMat, dem, widthKm, depthKm, labelEls = [], target = 0, blend = 0;
+let renderer, scene, camera, controls, fireMat, dem, widthKm, depthKm;
+let labelEls = [], target = 0, blend = 0, full = false, dirty = true, gl = false;
+
+function applyBlend(){
+  bBefore.setAttribute('aria-pressed', String(target === 0));
+  bFire.setAttribute('aria-pressed', String(target === 1));
+  stateEl.textContent = target === 0
+    ? 'Showing: before the fire (December 20, 2026)'
+    : 'Showing: where satellites detected fire heat on December 29, 2026';
+  if (fireMat) fireMat.opacity = blend;
+  labelEls.forEach(l => { if (l.fire) l.el.style.opacity = blend > 0.5 ? 1 : 0; });
+  if (!gl) $('fallback').src = target === 1 ? 'fire.jpg' : 'before.jpg';
+}
 
 function showFallback(){
-  const img = document.getElementById('fallback');
-  img.src = 'fire.jpg'; img.style.display = 'block';
-  document.getElementById('bar').style.display = 'none';
-  stateEl.textContent = '3D view is not available on this device. Showing the flat satellite image with fire heat detections.';
+  viewer.classList.add('nogl');
+  stage.style.display = 'none';
+  $('fallback').style.display = 'block';
+  applyBlend();
 }
 
 function lonLatToXZ(lon, lat){
@@ -148,18 +366,6 @@ function elevKm(lon, lat){
   const y = Math.round((dem.north - lat) / (dem.north - dem.south) * (dem.h - 1));
   const row = dem.rows[Math.max(0, Math.min(dem.h - 1, y))];
   return row[Math.max(0, Math.min(dem.w - 1, x))] / 1000 * EXAG;
-}
-
-function setState(){
-  const pct = Math.round(blend * 100);
-  blendEl.value = pct;
-  bBefore.setAttribute('aria-pressed', String(blend < 0.02));
-  bFire.setAttribute('aria-pressed', String(blend > 0.98));
-  stateEl.textContent = blend < 0.02
-    ? 'Showing: before the fire (Sentinel-2 satellite photo, December 20, 2026)'
-    : 'Showing: where satellites detected fire heat on December 29, 2026, drawn over the December 20 photo';
-  if (fireMat) fireMat.opacity = blend;
-  labelEls.forEach(l => { if (l.fire) l.el.style.opacity = blend > 0.5 ? 1 : 0; });
 }
 
 function build(textures){
@@ -202,54 +408,81 @@ function build(textures){
   controls.enableDamping = true; controls.dampingFactor = 0.08;
   controls.minDistance = 3; controls.maxDistance = 60; controls.maxPolarAngle = Math.PI * 0.47;
   controls.autoRotateSpeed = 0.6;
-  resetView();
+  controls.enabled = false;
 
-  const holder = document.getElementById('labels');
+  const holder = $('labels');
   LABELS.concat([FIRE_LABEL]).forEach(([name, lon, lat, cls]) => {
     const el = document.createElement('div');
     el.className = 'lab ' + cls; el.textContent = name; holder.appendChild(el);
     const [x, z] = lonLatToXZ(lon, lat);
-    labelEls.push({el, v: new THREE.Vector3(x, elevKm(lon, lat) + (cls === 'sea' ? 0.05 : 0.25), z), fire: cls === 'fire'});
+    labelEls.push({el, v: new THREE.Vector3(x, elevKm(lon, lat) + (cls.includes('sea') ? 0.05 : 0.25), z), fire: cls === 'fire'});
   });
 
-  addEventListener('resize', resize); resize(); setState();
+  gl = true;
+  new ResizeObserver(resize).observe(wrap);
+  resize(); applyBlend();
+  if (location.hash === '#explore') setFull(true);
   renderer.setAnimationLoop(frame);
 }
 
 function resetView(){
-  const far = stage.clientWidth < stage.clientHeight ? 1.75 : 1;   // pull back on tall phone screens
+  const aspect = wrap.clientWidth / Math.max(1, wrap.clientHeight);
+  const far = aspect >= 1.5 ? 1 : 1 + (1.5 - aspect) * 1.1;   // pull back on tall or square views
   controls.target.set(0.6, 0.2, 0.2);
   camera.position.set(-13.5 * far, 8.2 * far, 7.5 * far);
-  controls.update();
+  controls.update(); dirty = true;
 }
 function resize(){
-  const w = stage.clientWidth, h = stage.clientHeight;
+  if (!renderer) return;
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  if (!w || !h) return;
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  resetView();
 }
+function setFull(on){
+  if (!gl) return;
+  full = on;
+  viewer.classList.toggle('full', on);
+  document.documentElement.style.overflow = on ? 'hidden' : '';
+  controls.enabled = on;
+  if (!on){ controls.autoRotate = false; bSpin.setAttribute('aria-pressed', 'false'); }
+  resize();
+  (on ? $('bClose') : $('bExplore')).focus({preventScroll: true});
+}
+
 const tmp = new THREE.Vector3();
-function frame(){
-  if (Math.abs(target - blend) > 0.001){ blend += (target - blend) * (reduced ? 1 : 0.12); setState(); }
-  controls.update();
-  renderer.render(scene, camera);
-  const w = stage.clientWidth, h = stage.clientHeight;
+function placeLabels(){
+  const w = wrap.clientWidth, h = wrap.clientHeight;
   for (const l of labelEls){
     tmp.copy(l.v).project(camera);
-    if (tmp.z > 1 || tmp.z < -1){ l.el.style.display = 'none'; continue; }
-    l.el.style.display = '';
+    const off = tmp.z > 1 || tmp.z < -1;
+    l.el.classList.toggle('off', off);
+    if (off) continue;
     l.el.style.transform = 'translate(-50%,-100%) translate(' + ((tmp.x * 0.5 + 0.5) * w).toFixed(1) + 'px,' + ((-tmp.y * 0.5 + 0.5) * h - 14).toFixed(1) + 'px)';
   }
 }
+function frame(){
+  if (Math.abs(target - blend) > 0.001){
+    blend += (target - blend) * (reduced ? 1 : 0.14);
+    if (Math.abs(target - blend) <= 0.001) blend = target;
+    applyBlend(); dirty = true;
+  }
+  if (full){ controls.update(); dirty = true; }
+  if (!dirty) return;
+  dirty = false;
+  renderer.render(scene, camera);
+  placeLabels();
+}
 
-bBefore.addEventListener('click', () => { target = 0; });
-bFire.addEventListener('click', () => { target = 1; });
-blendEl.addEventListener('input', () => { target = blend = blendEl.value / 100; setState(); });
+bBefore.addEventListener('click', () => { target = 0; if (!gl){ blend = 0; } applyBlend(); });
+bFire.addEventListener('click', () => { target = 1; if (!gl){ blend = 1; } applyBlend(); });
+$('bExplore').addEventListener('click', () => setFull(true));
+$('bClose').addEventListener('click', () => setFull(false));
+$('bReset').addEventListener('click', () => resetView());
 bSpin.addEventListener('click', () => {
   controls.autoRotate = !controls.autoRotate; bSpin.setAttribute('aria-pressed', String(controls.autoRotate));
 });
-document.getElementById('bReset').addEventListener('click', () => resetView());
-function toggleInfo(open){ info.classList.toggle('open', open); bInfo.setAttribute('aria-expanded', String(open)); }
-bInfo.addEventListener('click', () => toggleInfo(!info.classList.contains('open')));
-document.getElementById('close').addEventListener('click', () => toggleInfo(false));
+addEventListener('keydown', e => { if (e.key === 'Escape' && full) setFull(false); });
 
 (async function start(){
   try {
