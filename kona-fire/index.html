@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kona Fire 3D satellite model</title>
+<meta name="claude:search" content="Interactive 3D terrain model of the December 2026 Kona Fire area in North Kona, Hawaii Island, built from satellite imagery. Drag to rotate and switch between a pre-fire satellite photo and a view showing where satellites detected fire heat. Dark map-style page with a short fact panel and sources. Also called a wildfire before and after map or burn area viewer.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="description" content="3D satellite model of the December 2026 Kona Fire area in North Kona, Hawaii Island.">
+<style>
+:root{--bg:#0b1118;--panel:rgba(12,18,26,.88);--line:rgba(255,255,255,.14);--text:#eef2f6;--dim:#a9b4c0;--accent:#ffb347;--hot:#ff5a3c}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+#fallback{display:none;position:fixed;inset:0;object-fit:contain;width:100%;height:100%}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;white-space:nowrap;font-size:12px;font-weight:600;padding:2px 7px;border-radius:10px;background:rgba(8,12,18,.72);border:1px solid var(--line);will-change:transform}
+.lab::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:14px;background:rgba(255,255,255,.55)}
+.lab.road{color:#9fe0ff}
+.lab.start{color:#ffe27a;border-color:rgba(255,226,122,.6)}
+.lab.sea{background:none;border:0;color:rgba(255,255,255,.6);font-weight:500;letter-spacing:.08em;text-transform:uppercase;font-size:11px}
+.lab.sea::after{display:none}
+.lab.fire{color:#fff;background:rgba(190,40,20,.85);border-color:rgba(255,160,120,.8)}
+</style>
+<div id="stage"></div>
+<img id="fallback" alt="Satellite image of North Kona with fire heat detections marked">
+<div id="labels"></div>
+
+<style>
+#head{position:fixed;left:12px;top:12px;right:12px;max-width:520px;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(6px)}
+#head h1{margin:0;font-size:18px;line-height:1.2}
+#head p{margin:3px 0 0;color:var(--dim);font-size:13px}
+#state{margin-top:6px;font-size:13px;color:var(--accent);font-weight:600}
+</style>
+<header id="head">
+  <h1>Kona Fire, North Kona, Hawaii Island</h1>
+  <p>3D satellite model of the fire area, December 28 to 30, 2026</p>
+  <div id="state">Showing: before the fire (Sentinel-2 satellite photo, December 20, 2026)</div>
+</header>
+
+<style>
+#bar{position:fixed;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(6px);max-width:760px;margin:0 auto}
+#bar button{padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-weight:600;min-height:40px}
+#bar button[aria-pressed="true"]{background:var(--accent);color:#1a1206;border-color:var(--accent)}
+#bFire[aria-pressed="true"]{background:var(--hot);color:#fff;border-color:var(--hot)}
+#blendWrap{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:12px}
+#blend{width:120px;accent-color:var(--hot)}
+#hint{flex-basis:100%;text-align:center;color:var(--dim);font-size:12px}
+@media (max-width:640px){#bar{gap:6px;padding:8px}#bar button{padding:7px 10px;font-size:13px;min-height:36px}#blendWrap{display:none}#hint{display:none}#head{padding:8px 12px}#head h1{font-size:15px}#head p{display:none}#state{font-size:12px;margin-top:3px}.lab{font-size:10.5px;padding:1px 6px}}
+</style>
+<nav id="bar" aria-label="View controls">
+  <button id="bBefore" aria-pressed="true">Before (Dec 20)</button>
+  <button id="bFire" aria-pressed="false">Fire detections (Dec 29)</button>
+  <label id="blendWrap">Blend <input id="blend" type="range" min="0" max="100" value="0" aria-label="Blend between before and fire detections"></label>
+  <button id="bSpin" aria-pressed="false">Rotate</button>
+  <button id="bReset">Reset view</button>
+  <button id="bInfo" aria-expanded="false">Details</button>
+  <div id="hint">Drag to rotate. Pinch or scroll to zoom. Two-finger drag or right-drag to move.</div>
+</nav>
+
+<style>
+#info{position:fixed;right:12px;top:12px;bottom:96px;width:min(400px,calc(100% - 24px));padding:16px 18px;background:rgba(10,15,22,.96);border:1px solid var(--line);border-radius:14px;overflow:auto;display:none;z-index:5}
+#info.open{display:block}
+#info h2{font-size:15px;margin:16px 0 6px;color:var(--accent)}
+#info h2:first-of-type{margin-top:0}
+#info ul{margin:0;padding-left:18px}
+#info li{margin:4px 0}
+#info p{margin:6px 0}
+#info .dim{color:var(--dim);font-size:13px}
+#info a{color:#9fe0ff}
+#close{float:right;border:1px solid var(--line);background:none;border-radius:8px;padding:4px 10px}
+.key{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+@media (max-width:640px){#info{left:12px;width:auto;top:12px;bottom:12px}}
+</style>
+<aside id="info" aria-label="Fire details and sources">
+  <button id="close">Close</button>
+  <h2>What happened</h2>
+  <ul>
+    <li>The fire started about 2 p.m. on Monday, December 28, 2026, near Hulikoa Drive in North Kona.</li>
+    <li>It burned about 1,200 acres of mostly vacant grassland between Hina Lani Street and Kaiminani Drive.</li>
+    <li>About 950 homes and apartments were evacuated. All evacuation orders were lifted Tuesday afternoon, December 29.</li>
+    <li>No injuries were reported and no homes were lost.</li>
+    <li>The fire was 60 percent contained on Wednesday morning, December 30. Crews are still working on hot spots.</li>
+    <li>The cause is under investigation.</li>
+  </ul>
+  <p class="dim">These facts are as reported by Hawaii County Civil Defense and the Hawaii Fire Department through local news, as of the morning of December 30, 2026 (Hawaii time).</p>
+
+  <h2>What the model shows</h2>
+  <p><b>Before.</b> A Sentinel-2 satellite photo from December 20, 2026, the most recent cloud-free pass before the fire. The pale tan area in the middle is dry grassland.</p>
+  <p><b>Fire detections.</b> Circles mark 34 places where two weather satellites sensed fire heat in the early hours of Tuesday, December 29.</p>
+  <p><span class="key" style="background:#ffaa00"></span>NOAA-20 satellite, 1:44 a.m. (8 detections)<br>
+     <span class="key" style="background:#ff2d14"></span>NOAA-21 satellite, 2:25 a.m. (26 detections)</p>
+  <p class="dim">Each circle is about 375 meters wide, which is the size of one satellite pixel. The circles show where heat was sensed at those two moments. They are not an exact outline of the burned ground. The detections span about 3.0 km east to west and 2.3 km north to south.</p>
+  <p class="dim">No clear satellite photo of the burn scar had been published when this model was made on December 30. Heights are stretched 1.5 times so the slope is easier to see.</p>
+
+  <p><a href="kona-fire-summary.pdf">Open the one-page PDF summary</a></p>
+
+  <h2>Sources</h2>
+  <ul class="dim">
+    <li>Satellite photo: contains modified Copernicus Sentinel data 2026 (European Space Agency), 10 meter resolution.</li>
+    <li>Heat detections: NASA FIRMS, VIIRS 375 meter active fire product, NOAA-20 and NOAA-21.</li>
+    <li>Terrain: Copernicus DEM GLO-30.</li>
+    <li>Roads: US Census TIGER and OpenStreetMap contributors.</li>
+    <li>Incident facts: Hawaii County Civil Defense and Hawaii Fire Department, as reported by Honolulu Star-Advertiser, Hawaii News Now, Honolulu Civil Beat, Hawaii Public Radio, KHON2 and KITV, December 28 to 30, 2026.</li>
+  </ul>
+</aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+// Labels: name, longitude, latitude, style
+const LABELS = [["Kona International Airport",-156.0408,19.7393,""],["Kaiminani Drive",-156.00394,19.71966,"road"],["Hina Lani Street",-155.99286,19.69834,"road"],["Hulikoa Drive (reported start area)",-156.0262,19.6999,"start"],["Queen Kaahumanu Highway",-156.02711,19.75198,"road"],["Mamalahoa Highway",-155.9743,19.74594,"road"],["Kalaoa",-155.9816,19.729,""],["Kaloko industrial area",-156.0165,19.6855,""],["Honokohau Harbor",-156.0238,19.6692,""],["Pacific Ocean",-156.062,19.7,"sea"],["Hualalai slope (uphill)",-155.946,19.7,"sea"]];
+const FIRE_LABEL = ["Satellite heat detections, Dec 29, 1:44 and 2:25 a.m.",-156.0085,19.7085,"fire"];
+const EXAG = 1.5;          // vertical stretch
+const KM_PER_DEG_LAT = 110.7;
+
+const stage = document.getElementById('stage');
+const stateEl = document.getElementById('state');
+const blendEl = document.getElementById('blend');
+const bBefore = document.getElementById('bBefore'), bFire = document.getElementById('bFire');
+const bSpin = document.getElementById('bSpin'), bInfo = document.getElementById('bInfo');
+const info = document.getElementById('info');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let renderer, scene, camera, controls, fireMat, dem, widthKm, depthKm, labelEls = [], target = 0, blend = 0;
+
+function showFallback(){
+  const img = document.getElementById('fallback');
+  img.src = 'fire.jpg'; img.style.display = 'block';
+  document.getElementById('bar').style.display = 'none';
+  stateEl.textContent = '3D view is not available on this device. Showing the flat satellite image with fire heat detections.';
+}
+
+function lonLatToXZ(lon, lat){
+  return [ (lon - dem.west) / (dem.east - dem.west) * widthKm - widthKm / 2,
+           (dem.north - lat) / (dem.north - dem.south) * depthKm - depthKm / 2 ];
+}
+function elevKm(lon, lat){
+  const x = Math.round((lon - dem.west) / (dem.east - dem.west) * (dem.w - 1));
+  const y = Math.round((dem.north - lat) / (dem.north - dem.south) * (dem.h - 1));
+  const row = dem.rows[Math.max(0, Math.min(dem.h - 1, y))];
+  return row[Math.max(0, Math.min(dem.w - 1, x))] / 1000 * EXAG;
+}
+
+function setState(){
+  const pct = Math.round(blend * 100);
+  blendEl.value = pct;
+  bBefore.setAttribute('aria-pressed', String(blend < 0.02));
+  bFire.setAttribute('aria-pressed', String(blend > 0.98));
+  stateEl.textContent = blend < 0.02
+    ? 'Showing: before the fire (Sentinel-2 satellite photo, December 20, 2026)'
+    : 'Showing: where satellites detected fire heat on December 29, 2026, drawn over the December 20 photo';
+  if (fireMat) fireMat.opacity = blend;
+  labelEls.forEach(l => { if (l.fire) l.el.style.opacity = blend > 0.5 ? 1 : 0; });
+}
+
+function build(textures){
+  const midLat = (dem.north + dem.south) / 2;
+  widthKm = (dem.east - dem.west) * KM_PER_DEG_LAT * 1.0056 * Math.cos(midLat * Math.PI / 180);
+  depthKm = (dem.north - dem.south) * KM_PER_DEG_LAT;
+
+  renderer = new THREE.WebGLRenderer({antialias: true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  stage.appendChild(renderer.domElement);
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0b1118);
+  camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
+
+  const geo = new THREE.PlaneGeometry(widthKm, depthKm, dem.w - 1, dem.h - 1);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  for (let iy = 0; iy < dem.h; iy++) for (let ix = 0; ix < dem.w; ix++)
+    pos.setY(iy * dem.w + ix, dem.rows[iy][ix] / 1000 * EXAG);
+  geo.computeVertexNormals();
+
+  const aniso = renderer.capabilities.getMaxAnisotropy();
+  textures.forEach(t => { t.encoding = THREE.sRGBEncoding; t.anisotropy = aniso; });
+  const baseMat = new THREE.MeshLambertMaterial({map: textures[0]});
+  fireMat = new THREE.MeshLambertMaterial({map: textures[1], transparent: true, opacity: 0, depthWrite: false,
+                                           polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2});
+  scene.add(new THREE.Mesh(geo, baseMat));
+  const top = new THREE.Mesh(geo, fireMat); top.renderOrder = 1; scene.add(top);
+
+  // dark base slab so the model reads as a solid block
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(widthKm, 0.5, depthKm), new THREE.MeshBasicMaterial({color: 0x05080c}));
+  slab.position.y = -0.26; scene.add(slab);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.82));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.45); sun.position.set(-6, 9, 4); scene.add(sun);
+
+  controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.dampingFactor = 0.08;
+  controls.minDistance = 3; controls.maxDistance = 60; controls.maxPolarAngle = Math.PI * 0.47;
+  controls.autoRotateSpeed = 0.6;
+  resetView();
+
+  const holder = document.getElementById('labels');
+  LABELS.concat([FIRE_LABEL]).forEach(([name, lon, lat, cls]) => {
+    const el = document.createElement('div');
+    el.className = 'lab ' + cls; el.textContent = name; holder.appendChild(el);
+    const [x, z] = lonLatToXZ(lon, lat);
+    labelEls.push({el, v: new THREE.Vector3(x, elevKm(lon, lat) + (cls === 'sea' ? 0.05 : 0.25), z), fire: cls === 'fire'});
+  });
+
+  addEventListener('resize', resize); resize(); setState();
+  renderer.setAnimationLoop(frame);
+}
+
+function resetView(){
+  const far = stage.clientWidth < stage.clientHeight ? 1.75 : 1;   // pull back on tall phone screens
+  controls.target.set(0.6, 0.2, 0.2);
+  camera.position.set(-13.5 * far, 8.2 * far, 7.5 * far);
+  controls.update();
+}
+function resize(){
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+const tmp = new THREE.Vector3();
+function frame(){
+  if (Math.abs(target - blend) > 0.001){ blend += (target - blend) * (reduced ? 1 : 0.12); setState(); }
+  controls.update();
+  renderer.render(scene, camera);
+  const w = stage.clientWidth, h = stage.clientHeight;
+  for (const l of labelEls){
+    tmp.copy(l.v).project(camera);
+    if (tmp.z > 1 || tmp.z < -1){ l.el.style.display = 'none'; continue; }
+    l.el.style.display = '';
+    l.el.style.transform = 'translate(-50%,-100%) translate(' + ((tmp.x * 0.5 + 0.5) * w).toFixed(1) + 'px,' + ((-tmp.y * 0.5 + 0.5) * h - 14).toFixed(1) + 'px)';
+  }
+}
+
+bBefore.addEventListener('click', () => { target = 0; });
+bFire.addEventListener('click', () => { target = 1; });
+blendEl.addEventListener('input', () => { target = blend = blendEl.value / 100; setState(); });
+bSpin.addEventListener('click', () => {
+  controls.autoRotate = !controls.autoRotate; bSpin.setAttribute('aria-pressed', String(controls.autoRotate));
+});
+document.getElementById('bReset').addEventListener('click', () => resetView());
+function toggleInfo(open){ info.classList.toggle('open', open); bInfo.setAttribute('aria-expanded', String(open)); }
+bInfo.addEventListener('click', () => toggleInfo(!info.classList.contains('open')));
+document.getElementById('close').addEventListener('click', () => toggleInfo(false));
+
+(async function start(){
+  try {
+    if (!window.THREE || !THREE.OrbitControls) throw new Error('3D library did not load');
+    dem = await (await fetch('dem.json')).json();
+    const loader = new THREE.TextureLoader();
+    const load = src => new Promise((ok, bad) => loader.load(src, ok, undefined, bad));
+    const textures = await Promise.all([load('before.jpg'), load('fire.jpg')]);
+    build(textures);
+  } catch (e) { console.error(e); showFallback(); }
+})();
+</script>
+</body>
+</html>
