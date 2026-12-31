@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doomsday Pie — a Raspberry Pi 5 field deck</title>
+<meta name="description" content="Design log for Doomsday Pie: a 3D-printed Raspberry Pi 5 field computer with a slide-out battery, a solar lid and room for radios. Designed and stress-estimated before the first print.">
+<meta property="og:title" content="Doomsday Pie — a Raspberry Pi 5 field deck">
+<meta property="og:description" content="A 3D-printed field computer for the day the network goes quiet. Design log, load estimates and the bug that changed the plan.">
+<meta property="og:image" content="https://farajisec.github.io/doomsday-pie/open.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%235f6b3c'/><rect x='14' y='30' width='36' height='20' rx='3' fill='%23e2711d'/><rect x='18' y='14' width='28' height='18' rx='2' fill='%23c9b98f'/></svg>">
+<style>
+  :root {
+    --bg: #f5f2e9; --panel: #ffffff; --fg: #1c2016; --muted: #5d6353; --faint: #8a8f7f; --line: #ddd8c8;
+    --olive: #5f6b3c; --accent: #b4530f; --plate: #fafafa; --chip: #ebe6d6;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #11130e; --panel: #191c14; --fg: #ece9dc; --muted: #a9ad9c; --faint: #7c8170; --line: #2d3125;
+      --olive: #93a363; --accent: #f08a3c; --plate: #f3f1ea; --chip: #23271b;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 16px; line-height: 1.65;
+         -webkit-font-smoothing: antialiased; }
+  a { color: var(--fg); text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
+  a:hover { text-decoration-color: var(--accent); }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 20px; }
+  .prose { max-width: 680px; }
+
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 26px 0 10px; font-size: 14px; }
+  nav a { text-decoration: none; color: var(--muted); }
+  nav a:hover { color: var(--fg); }
+  nav .brand { font-weight: 600; color: var(--fg); }
+
+  .kicker { font-family: var(--mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); margin: 44px 0 10px; }
+  h1 { font-size: clamp(40px, 8vw, 68px); line-height: 1.02; letter-spacing: -0.03em; font-weight: 700; margin: 0; }
+  h1 span { color: var(--accent); }
+  .lede { font-size: clamp(18px, 2.6vw, 22px); line-height: 1.45; color: var(--muted); margin: 18px 0 0; max-width: 620px; }
+  .status { display: inline-flex; align-items: center; gap: 8px; margin-top: 22px; padding: 6px 12px; border-radius: 999px;
+            background: var(--chip); font-size: 13.5px; color: var(--fg); }
+  .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+
+  figure { margin: 0; }
+  .plate { background: var(--plate); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .plate img { display: block; width: 100%; height: auto; }
+  figcaption { font-size: 13.5px; color: var(--muted); margin-top: 8px; }
+  .hero { margin-top: 34px; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line);
+           border-radius: 14px; overflow: hidden; margin-top: 26px; }
+  .stats div { background: var(--panel); padding: 16px 18px; }
+  .stats b { display: block; font-size: 22px; letter-spacing: -0.01em; font-weight: 600; }
+  .stats span { font-family: var(--mono); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+
+  section { margin-top: 64px; }
+  h2 { font-size: 28px; line-height: 1.2; letter-spacing: -0.015em; font-weight: 700; margin: 0 0 14px; text-wrap: balance; }
+  h3 { font-size: 17px; font-weight: 600; margin: 26px 0 6px; }
+  p { margin: 0 0 14px; }
+  .num { font-family: var(--mono); font-size: 12px; letter-spacing: .14em; color: var(--olive); display: block; margin-bottom: 8px; }
+  ul { padding-left: 20px; margin: 0 0 14px; }
+  li { margin: 6px 0; }
+
+  .tour { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 22px; }
+  .callout { border-left: 3px solid var(--accent); background: var(--panel); border-radius: 0 12px 12px 0; padding: 16px 18px; margin: 20px 0; }
+  .callout p:last-child { margin-bottom: 0; }
+
+  .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); margin: 18px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; min-width: 520px; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-family: var(--mono); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); font-weight: 500; }
+  tr:last-child td { border-bottom: 0; }
+  td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bar { display: block; height: 6px; border-radius: 3px; background: var(--chip); margin-top: 6px; width: 120px; }
+  .bar i { display: block; height: 100%; border-radius: 3px; background: var(--olive); }
+
+  pre { font-family: var(--mono); font-size: 12.5px; line-height: 1.55; background: #14160f; color: #d8dcc8; border-radius: 12px;
+        padding: 14px 16px; overflow-x: auto; margin: 16px 0; }
+  pre b { color: #f08a3c; font-weight: 500; }
+  code { font-family: var(--mono); font-size: 13px; background: var(--chip); border-radius: 4px; padding: 1px 5px; }
+
+  .next { list-style: none; padding: 0; }
+  .next li { display: grid; grid-template-columns: 92px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .next li:last-child { border-bottom: 0; }
+  .next .tag { font-family: var(--mono); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); padding-top: 3px; }
+  .next .now { color: var(--accent); }
+
+  .warn { border: 1px solid var(--line); background: var(--panel); border-radius: 14px; padding: 18px 20px; margin-top: 22px; }
+  .warn h3 { margin-top: 0; }
+  footer { margin: 72px 0 48px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--faint); font-size: 13.5px;
+           display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  footer a { color: var(--faint); }
+
+  @media (max-width: 640px) {
+    table { min-width: 0; font-size: 14px; }
+    th, td { padding: 9px 10px; }
+    .bar { width: 72px; }
+    .tour { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .next li { grid-template-columns: 1fr; gap: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<nav aria-label="Primary">
+  <a class="brand" href="/">Reza Faraji</a>
+  <a href="/#projects">← All projects</a>
+</nav>
+
+<header>
+  <p class="kicker">Field deck · Design log · December 2026</p>
+  <h1>Doomsday <span>Pie</span></h1>
+  <p class="lede">A 3D-printed Raspberry Pi 5 field computer for the day the network goes quiet: capture packets, listen
+  to the air, and keep running on a battery you can refill from the sun.</p>
+  <p class="status"><i></i>Design stage. A first fit-test print is being set up. Nothing here is field-tested yet.</p>
+
+  <figure class="hero">
+    <div class="plate"><img src="open.png" alt="CAD render of an olive-green clamshell computer, open: a small keyboard, a 7-inch screen in the lid, two antennas at the back right and an orange rack along the right side." width="1280" height="960"></div>
+    <figcaption>Open for work. Olive shell, sand deck plate, orange for everything you grab: handle, latches and the antenna rack.</figcaption>
+  </figure>
+
+  <div class="stats" aria-label="Key figures">
+    <div><b>2.25 kg</b><span>ready to carry</span></div>
+    <div><b>25 × 24 × 7 cm</b><span>closed</span></div>
+    <div><b>9 parts</b><span>printed, about 0.9 kg</span></div>
+    <div><b>74 Wh</b><span>slide-out battery</span></div>
+    <div><b>about 7 h</b><span>typical runtime, estimated</span></div>
+    <div><b>7 inch</b><span>touch screen</span></div>
+  </div>
+</header>
+
+<section class="prose">
+  <span class="num">01 / THE IDEA</span>
+  <h2>What do you carry when the servers are down and you are a long way from a wall socket?</h2>
+  <p>My day job is keeping a department's servers alive. This project is the opposite case: no rack, no uplink, no
+  power, maybe a mountain. I wanted one box that boots in a backpack and can still answer three questions. What
+  networks are around me? What is on the air? How long can I keep asking?</p>
+  <p>So Doomsday Pie is a clamshell built around a Raspberry Pi 5: a 7-inch touch screen in the lid, a 40% keyboard
+  in the base, a Wi-Fi 6 adapter that does monitor mode for packet capture, room for a software-defined radio for
+  listening, and a 20,000 mAh power bank that slides out of the side like a drawer.</p>
+</section>
+
+<section>
+  <div class="prose">
+    <span class="num">02 / THE TOUR</span>
+    <h2>Every orange part is something your hand goes to.</h2>
+  </div>
+  <div class="tour">
+    <figure>
+      <div class="plate"><img src="closed.png" alt="CAD render of the deck closed. A dark solar panel covers the lid, a hook-shaped catch holds the front, and an orange rack runs along the right side." width="1280" height="960" loading="lazy"></div>
+      <figcaption>Closed. The lid carries a small solar panel as a last-resort top-up. Magnets and a hooked catch hold it shut for carrying.</figcaption>
+    </figure>
+    <figure>
+      <div class="plate"><img src="inside.png" alt="CAD render from above with the lid, keyboard and deck plate hidden, showing the Raspberry Pi at the rear left, the power bank along the front and the power switch on the right." width="1280" height="960" loading="lazy"></div>
+      <figcaption>Lid, keyboard and deck plate hidden. Pi at the rear, battery slot across the front, power switch on the right wall. The loose screws mark where the hidden parts sit.</figcaption>
+    </figure>
+  </div>
+  <div class="prose">
+    <h3>The details I am happiest with</h3>
+    <ul>
+      <li><strong>Slide-out battery.</strong> The power bank leaves through a mouth in the left wall and is held by a
+      latch bar that rests in a cup at both ends. Slots in the floor let air pass under it.</li>
+      <li><strong>Charge outside, in the shade.</strong> The solar lead ends at a socket marked SUN, not at the battery.
+      The battery is meant to be charged only after it is slid out and lying in the shade, and the case says so in
+      lettering engraved on the wall.</li>
+      <li><strong>A hinge with nowhere for fingers.</strong> Each lid lug runs inside a housing with well under a
+      millimetre of clearance, which is meant to keep fingers out of the gap at every lid angle. The lid stops at 110°.</li>
+      <li><strong>An antenna rack.</strong> The two antennas unscrew and slide into tubes along the right side, so
+      nothing sticks up when the deck goes in a bag.</li>
+      <li><strong>A real power switch.</strong> An inline switch sits behind a window in the right wall, recessed so a
+      knee or a bag strap is not meant to press it.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="prose">
+  <span class="num">03 / THE NUMBERS</span>
+  <h2>Loaded on screen before any plastic was melted.</h2>
+  <p>Each load case below was solved for printed ASA, warm, with a target it had to beat. These are estimates from a
+  solver, not bench tests, and the first real print exists to find out where they are wrong.</p>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Load case</th><th>Margin</th><th>Had to beat</th></tr></thead>
+      <tbody>
+        <tr><td>Carry handle, jolted while walking (90 N)</td><td class="n">4.3×<span class="bar"><i style="width:100%"></i></span></td><td class="n">2×</td></tr>
+        <tr><td>Lifted by the rear edge from a table (45 N)</td><td class="n">4.0×<span class="bar"><i style="width:93%"></i></span></td><td class="n">2×</td></tr>
+        <tr><td>Battery latch bar, in a hot car at 80 °C</td><td class="n">3.8×<span class="bar"><i style="width:88%"></i></span></td><td class="n">2×</td></tr>
+        <tr><td>Handle roots where they meet the base</td><td class="n">3.3×<span class="bar"><i style="width:77%"></i></span></td><td class="n">2×</td></tr>
+        <tr><td>Latch cup on the base, at 80 °C</td><td class="n">2.9×<span class="bar"><i style="width:67%"></i></span></td><td class="n">2×</td></tr>
+        <tr><td>Lid stop, with the open lid pushed back</td><td class="n">2.2×<span class="bar"><i style="width:51%"></i></span></td><td class="n">1.5×</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Margin is how many times the load the part is estimated to take before it starts to give. Every case passes as
+  an estimate. None of them is a promise.</p>
+</section>
+
+<section class="prose">
+  <span class="num">04 / THE BUG THAT CHANGED THE PLAN</span>
+  <h2>Two radios and a wireless auditing box walk into a Pi.</h2>
+  <p>The design assumed the Pi could feed its own USB ports. Then I tried it for real: two Wi-Fi adapters and a
+  USB-powered wireless auditing tool on a bare Raspberry Pi 5. The kernel log told the story.</p>
+<pre>usb usb1-port1: <b>over-current</b> change #3
+usb usb3-port1: <b>over-current</b> change #3
+asix 3-1:1.0 (unnamed net_device) (uninitialized): Failed to send software reset: ffffffb9
+asix 3-1:1.0: <b>probe with driver asix failed with error -71</b></pre>
+  <p>Every USB port tripped. The newest device browned out before its driver could start, dropped off the bus and
+  tried again, dozens of times. The board itself was fine; a Pi 5 simply caps what its ports may draw.</p>
+  <div class="callout">
+    <p><strong>What changed:</strong> in the next revision the radios move to a powered hub that runs from the
+    battery's second port, and the battery lead gets an inline fuse. A paper design would have shipped this bug.
+    A ten-minute test on real hardware caught it.</p>
+  </div>
+</section>
+
+<section class="prose">
+  <span class="num">05 / POWER</span>
+  <h2>How long it runs, and how long the sun takes to pay it back.</h2>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Use</th><th>Draw</th><th>One battery lasts</th></tr></thead>
+      <tbody>
+        <tr><td>Idle or reading</td><td class="n">about 6 W</td><td class="n">about 10 h</td></tr>
+        <tr><td>Capturing, screen on</td><td class="n">about 9 W</td><td class="n">about 7 h</td></tr>
+        <tr><td>Flat out</td><td class="n">13 to 15 W</td><td class="n">about 4 h</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Refill from</th><th>Time to full</th></tr></thead>
+      <tbody>
+        <tr><td>Wall charger</td><td class="n">2.5 to 5.5 h</td></tr>
+        <tr><td>60 W folding solar panel, strong sun</td><td class="n">about 3 to 4 h</td></tr>
+        <tr><td>The small panel on the lid</td><td class="n">days: a last resort</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>All of these are estimates from typical loss figures. The honest lesson was that a lid-sized panel is a trickle.
+  The real plan is a folding panel carried beside the deck, and a battery that can accept 30 W or more.</p>
+  <figure style="margin-top:22px">
+    <div class="plate"><img src="back.png" alt="CAD render from behind with the lid open, showing a solar panel covering the back of the lid." width="1280" height="960" loading="lazy"></div>
+    <figcaption>The back of the lid. Enough panel to keep a dead battery from staying dead, not enough to live on.</figcaption>
+  </figure>
+</section>
+
+<section class="prose">
+  <span class="num">06 / GRAVITY</span>
+  <h2>What a ten-foot fall would do.</h2>
+  <p>I asked the obvious question and did the arithmetic. From 10 feet it lands at about 7.7 m/s with 67 joules to
+  get rid of. On rock, stopping in about 3 mm, the peak force comes out near 4.5 tonnes, roughly two thousand times
+  the deck's own weight. The battery alone would hit its latch with about 800 kg.</p>
+  <p>That is a hand estimate, and it cannot say which part breaks first. It does say the answer plainly: a printed
+  case would not be expected to survive that. Rugged laptops are usually drop-tested from about 1.2 m. So the next
+  revision gets soft corner bumpers, and the travel plan is a foam-lined hard case.</p>
+</section>
+
+<section class="prose">
+  <span class="num">07 / TWO SAFETY REVIEWS</span>
+  <h2>Looking for the ways it could hurt someone.</h2>
+  <p>A box with a lithium battery that sits in the sun deserves suspicion, so the design was reviewed twice with one
+  question: how is this most likely to injure someone or start a fire?</p>
+  <ul>
+    <li><strong>Round one found three faults.</strong> A battery closed in a slot with no airflow, a gap at the lid's
+    rear edge that could trap a finger, and a latch that was too weak. All three were redesigned.</li>
+    <li><strong>Round two found the electrical gaps.</strong> No fuse of my own between battery and Pi, and a power
+    path that could not feed the radios. That is where the hub and fuse came from.</li>
+  </ul>
+  <p>Neither review makes it safe. They make it less wrong than it was.</p>
+</section>
+
+<section class="prose">
+  <span class="num">08 / RADIO, AND THE LINE</span>
+  <h2>Listen to anything. Transmit only where you are allowed.</h2>
+  <p>The software-defined radio is receive-only: weather satellites, aircraft beacons, whatever is in range.
+  Packet capture happens on networks I own or am authorised to test. Talking through amateur satellites
+  would need an amateur radio licence first, so that stays on the wish list.</p>
+</section>
+
+<section class="prose">
+  <span class="num">09 / WHAT IS NEXT</span>
+  <h2>From screen to bench.</h2>
+  <ul class="next">
+    <li><span class="tag now">Now</span><span>First fit-test print, in plain PLA, to see what does not fit.</span></li>
+    <li><span class="tag">Next</span><span>Measure the real battery, keyboard and switch, and resize their bays.</span></li>
+    <li><span class="tag">Then</span><span>Soft corner bumpers, a gasket for the lid seam and covers for the ports.</span></li>
+    <li><span class="tag">Then</span><span>Mount the powered hub and the fuse inside the base.</span></li>
+    <li><span class="tag">Later</span><span>Final print in ASA, then a real weekend somewhere with no signal.</span></li>
+  </ul>
+
+  <div class="warn">
+    <h3>This is a design log, not a kit.</h3>
+    <p style="margin:0">Nothing on this page has been built or tested yet, and no engineer has signed it off, so I am
+    not publishing print files. If you build anything like it, have someone qualified check the design first,
+    above all anything that puts a lithium battery in a closed plastic box.</p>
+  </div>
+</section>
+
+<footer>
+  <span>© <span id="y">2026</span> Reza Faraji · <a href="/">Home</a></span>
+  <span>Modelled and load-estimated in conversation with Claude.</span>
+</footer>
+
+</div>
+<script>document.getElementById("y").textContent = new Date().getFullYear();</script>
+</body>
+</html>
